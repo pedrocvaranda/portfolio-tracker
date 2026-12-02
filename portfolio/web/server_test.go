@@ -42,3 +42,13 @@ func TestSimulate(t *testing.T) {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
 }
+
+func TestSimulateRejectsOversizedRequest(t *testing.T) {
+	server := MustNewServer()
+	req := httptest.NewRequest(http.MethodPost, "/api/simulate", bytes.NewBufferString(`{"ticker":"AAPL","startPrice":100,"drift":0.08,"volatility":0.22,"days":1000000,"paths":1000000,"seed":0}`))
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}

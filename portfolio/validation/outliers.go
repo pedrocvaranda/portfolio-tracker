@@ -9,14 +9,15 @@ import (
 // OutlierDetector flags unusually large log returns.
 type OutlierDetector struct {
 	ZScore float64
+	Window int
 }
 
 func (o OutlierDetector) Validate(candles []models.OHLCV) []Issue {
-	if len(candles) < 3 {
+	if len(candles) < 5 {
 		return nil
 	}
 	threshold := o.ZScore
-	if threshold == 0 {
+	if threshold <= 0 {
 		threshold = 4
 	}
 	returns := make([]float64, 0, len(candles)-1)
@@ -28,13 +29,32 @@ func (o OutlierDetector) Validate(candles []models.OHLCV) []Issue {
 			indexes = append(indexes, i)
 		}
 	}
-	mu, sigma := meanStd(returns)
-	if sigma == 0 {
-		return nil
-	}
 	var issues []Issue
+	window := o.Window
+	if window < 3 {
+		window = 21
+	}
 	for i, ret := range returns {
-		z := math.Abs((ret - mu) / sigma)
+		start := i - window
+		if start < 0 {
+			start = 0
+		}
+		prior := append([]float64(nil), returns[start:i]...)
+		if len(prior) < 3 {
+			continue
+		}
+		center := median(prior)
+		deviations := make([]float64, len(prior))
+		for j, v := range prior {
+			deviations[j] = math.Abs(v - center)
+		}
+		scale := 1.4826 * median(deviations)
+		if scale < 1e-12 {
+			// A flat history still has a useful outlier signal: use a small
+			// numerical floor instead of suppressing every subsequent shock.
+			scale = 1e-8
+		}
+		z := math.Abs((ret - center) / scale)
 		if z > threshold {
 			issues = append(issues, Issue{Code: "outlier", Message: "return exceeds configured z-score threshold", Index: indexes[i]})
 		}
@@ -42,19 +62,22 @@ func (o OutlierDetector) Validate(candles []models.OHLCV) []Issue {
 	return issues
 }
 
-func meanStd(values []float64) (float64, float64) {
+func median(values []float64) float64 {
 	if len(values) == 0 {
-		return 0, 0
+		return 0
 	}
-	var sum float64
-	for _, value := range values {
-		sum += value
+	v := append([]float64(nil), values...)
+	for i := 1; i < len(v); i++ {
+		x, j := v[i], i-1
+		for j >= 0 && v[j] > x {
+			v[j+1] = v[j]
+			j--
+		}
+		v[j+1] = x
 	}
-	mean := sum / float64(len(values))
-	var variance float64
-	for _, value := range values {
-		delta := value - mean
-		variance += delta * delta
+	m := len(v) / 2
+	if len(v)%2 == 1 {
+		return v[m]
 	}
-	return mean, math.Sqrt(variance / float64(len(values)))
+	return (v[m-1] + v[m]) / 2
 }

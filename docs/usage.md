@@ -46,6 +46,20 @@ Pull Yahoo Finance history and calibrate GBM parameters:
 go run ./cmd --mode fetch --ticker AAPL --range 1mo --interval 1d
 ```
 
+## Walk-forward Backtest
+
+Use a history long enough for the training, test, and rolling windows:
+
+```bash
+go run ./cmd --mode backtest --ticker AAPL --range 10y --interval 1wk --train 156 --test 4 --step 4 --paths 1000
+```
+
+The simulation horizon is derived from the actual timestamps, so a weekly test
+window is simulated over its elapsed trading sessions. Test windows must not
+overlap for coverage diagnostics. The experiment record in the README compares
+training lengths and path counts; changing the training length also changes the
+historical test periods, so those scores are not directly comparable.
+
 ---
 
 ## Programmatic Usage
@@ -64,9 +78,15 @@ result, err := engine.Run(montecarlo.Params{
 })
 ```
 
+For a correlated portfolio, pass synchronized return rows to
+`montecarlo.EstimateCorrelation` and the resulting matrix with weighted assets
+to `montecarlo.RunPortfolio`. The result includes terminal VaR/expected
+shortfall, maximum drawdown, and optional goal/ruin probabilities.
+
 ---
 
 ## Notes
 
 - Yahoo Finance requests depend on network availability and the public endpoint behavior.
+- Monte Carlo seed `0` is deterministic; choose and record a different seed when a new reproducible run is needed.
 - For production usage, wrap the scraper with retries, rate limiting, and persistent caching.

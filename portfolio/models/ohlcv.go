@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // OHLCV stores one market candle.
 type OHLCV struct {
@@ -22,5 +25,14 @@ func (o OHLCV) Price() float64 {
 }
 
 func (o OHLCV) Valid() bool {
-	return o.Ticker != "" && !o.Timestamp.IsZero() && o.Open > 0 && o.High > 0 && o.Low > 0 && o.Close > 0 && o.Low <= o.High
+	prices := []float64{o.Open, o.High, o.Low, o.Close}
+	for _, price := range prices {
+		if price <= 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+			return false
+		}
+	}
+	if o.AdjClose > 0 && (math.IsNaN(o.AdjClose) || math.IsInf(o.AdjClose, 0)) {
+		return false
+	}
+	return o.Ticker != "" && !o.Timestamp.IsZero() && o.Volume >= 0 && o.Low <= o.High && o.Low <= o.Open && o.Low <= o.Close && o.High >= o.Open && o.High >= o.Close
 }

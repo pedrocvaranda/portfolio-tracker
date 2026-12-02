@@ -1,10 +1,6 @@
 package scraper
 
-import (
-	"context"
-
-	"github.com/pedrocvaranda/portfolio-tracker/portfolio/models"
-)
+import "context"
 
 // Scraper fetches historical market candles from a provider.
 type Scraper interface {
@@ -13,7 +9,3 @@ type Scraper interface {
 
 // HistoryProvider is an alias kept for callers that prefer domain wording.
 type HistoryProvider = Scraper
-
-func candlesFromResponse(resp Response) []models.OHLCV {
-	return resp.Candles
-}

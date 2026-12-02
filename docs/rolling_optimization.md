@@ -9,7 +9,7 @@
 1. Split ordered historical candles into overlapping windows
 2. Calibrate or configure candidates using the **training slice**
 3. Score each candidate against the **test slice**
-4. Keep the candidate with the lowest objective score
+4. Average each candidate's objective over all windows and choose the lowest mean
 
 This prevents lookahead bias: each window's test period is always strictly in the future relative to its training period.
 
@@ -32,7 +32,7 @@ best, _ := rolling.Optimize(windows, candidates, func(w rolling.Window, c MyCand
 })
 ```
 
-The generic `rolling.Optimize` function accepts any candidate type, so it can optimize Monte Carlo parameters, validation thresholds, or custom strategy parameters.
+The generic `rolling.Optimize` function accepts any candidate type, so it can optimize Monte Carlo parameters, validation thresholds, or custom strategy parameters. The returned candidate includes its mean `Score`, standard deviation `Dispersion`, and `WindowScores`. `Window` is set to `-1` because no single window determines the winner.
 
 ---
 

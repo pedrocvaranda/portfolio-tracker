@@ -1,9 +1,11 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -37,16 +39,17 @@ type simulateRequest struct {
 }
 
 type simulateResponse struct {
-	Ticker       string      `json:"ticker"`
-	StartPrice   float64     `json:"startPrice"`
-	ExpectedEnd  float64     `json:"expectedEnd"`
-	Percentile05 float64     `json:"percentile05"`
-	Percentile50 float64     `json:"percentile50"`
-	Percentile95 float64     `json:"percentile95"`
-	Paths        [][]float64 `json:"paths"`
-	Days         int         `json:"days"`
-	Count        int         `json:"count"`
-	GeneratedAt  string      `json:"generatedAt"`
+	Ticker                    string      `json:"ticker"`
+	StartPrice                float64     `json:"startPrice"`
+	ExpectedEnd               float64     `json:"expectedEnd"`
+	ExpectedEndControlVariate float64     `json:"expectedEndControlVariate"`
+	Percentile05              float64     `json:"percentile05"`
+	Percentile50              float64     `json:"percentile50"`
+	Percentile95              float64     `json:"percentile95"`
+	Paths                     [][]float64 `json:"paths"`
+	Days                      int         `json:"days"`
+	Count                     int         `json:"count"`
+	GeneratedAt               string      `json:"generatedAt"`
 }
 
 func NewServer() (*Server, error) {
@@ -88,9 +91,28 @@ func (s *Server) handleSimulate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	if r.ContentLength > 1<<20 {
+		writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	var req simulateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		writeError(w, http.StatusBadRequest, "request must contain one JSON object")
+		return
+	}
+	if req.Days < 0 || req.Paths < 0 {
+		writeError(w, http.StatusBadRequest, "days and paths cannot be negative")
+		return
+	}
+	if req.Days > 10000 || req.Paths > 10000 || (req.Days > 0 && req.Paths > 0 && req.Days*req.Paths > montecarlo.MaxSimulationCells) {
+		writeError(w, http.StatusBadRequest, "simulation exceeds the 2,000,000 path-step limit")
 		return
 	}
 	params := montecarlo.Params{
@@ -102,22 +124,25 @@ func (s *Server) handleSimulate(w http.ResponseWriter, r *http.Request) {
 		Paths:      req.Paths,
 		Seed:       req.Seed,
 	}
-	result, err := s.engine.Run(params)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	result, err := s.engine.RunContext(ctx, params)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	resp := simulateResponse{
-		Ticker:       result.Ticker,
-		StartPrice:   result.StartPrice,
-		ExpectedEnd:  result.ExpectedEnd,
-		Percentile05: result.Percentile05,
-		Percentile50: result.Percentile50,
-		Percentile95: result.Percentile95,
-		Paths:        samplePaths(result.Paths, 18),
-		Days:         params.WithDefaults().Days,
-		Count:        result.Count(),
-		GeneratedAt:  result.GeneratedAt.Format(time.RFC3339),
+		Ticker:                    result.Ticker,
+		StartPrice:                result.StartPrice,
+		ExpectedEnd:               result.ExpectedEnd,
+		ExpectedEndControlVariate: result.ExpectedEndControlVariate,
+		Percentile05:              result.Percentile05,
+		Percentile50:              result.Percentile50,
+		Percentile95:              result.Percentile95,
+		Paths:                     samplePaths(result.Paths, 18),
+		Days:                      params.WithDefaults().Days,
+		Count:                     result.Count(),
+		GeneratedAt:               result.GeneratedAt.Format(time.RFC3339),
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

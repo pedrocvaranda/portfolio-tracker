@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -83,7 +84,7 @@ func (y *Yahoo) Fetch(ctx context.Context, req Request) (Response, error) {
 	}
 
 	var payload yahooResponse
-	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&payload); err != nil {
 		return Response{}, err
 	}
 	candles, err := payload.toCandles(strings.ToUpper(req.Ticker))

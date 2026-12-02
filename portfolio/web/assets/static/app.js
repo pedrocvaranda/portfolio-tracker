@@ -44,7 +44,7 @@ async function runSimulation() {
     seed: Number(payload.seed),
   };
 
-  setStatus("Simulando", false);
+  setStatus("Simulating", false);
   form.querySelector("button").disabled = true;
 
   try {
@@ -55,12 +55,12 @@ async function runSimulation() {
     });
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error || "Não foi possível simular");
+      throw new Error(data.error || "Simulation failed");
     }
     window.latestSimulation = data;
     renderSummary(data);
     drawChart(data);
-    setStatus("Atualizado", false);
+    setStatus("Updated", false);
   } catch (error) {
     setStatus(error.message, true);
   } finally {
@@ -69,15 +69,15 @@ async function runSimulation() {
 }
 
 function renderSummary(data) {
-  fields.title.textContent = `${data.ticker || "Ativo"} · ${data.days} dias`;
+  fields.title.textContent = `${data.ticker || "Asset"} · ${data.days} days`;
   fields.expectedEnd.textContent = money(data.expectedEnd);
   fields.p05.textContent = money(data.percentile05);
   fields.p50.textContent = money(data.percentile50);
   fields.p95.textContent = money(data.percentile95);
   fields.count.textContent = number(data.count);
   fields.start.textContent = money(data.startPrice);
-  fields.generated.textContent = new Date(data.generatedAt).toLocaleString("pt-BR");
-  fields.chartHeading.textContent = `${data.paths.length} caminhos exibidos`;
+  fields.generated.textContent = new Date(data.generatedAt).toLocaleString("en-US");
+  fields.chartHeading.textContent = `${data.paths.length} paths displayed`;
 }
 
 function drawChart(data) {
@@ -132,8 +132,8 @@ function drawGrid(width, height, padding, plotWidth, plotHeight, min, max) {
     ctx.fillText(money(value), 8, y + 4);
   }
 
-  ctx.fillText("Hoje", padding.left, height - 10);
-  ctx.fillText("Fim", width - padding.right - 22, height - 10);
+  ctx.fillText("Today", padding.left, height - 10);
+  ctx.fillText("End", width - padding.right - 22, height - 10);
 }
 
 function drawLine(values, padding, plotWidth, plotHeight, min, max, style) {
@@ -172,14 +172,14 @@ function setStatus(message, isError) {
 }
 
 function money(value) {
-  return Number(value).toLocaleString("pt-BR", {
+  return Number(value).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 }
 
 function number(value) {
-  return Number(value).toLocaleString("pt-BR");
+  return Number(value).toLocaleString("en-US");
 }
 
 runSimulation();

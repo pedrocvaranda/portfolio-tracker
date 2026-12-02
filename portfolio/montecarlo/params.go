@@ -1,7 +1,5 @@
 package montecarlo
 
-import "time"
-
 // Params configures a Monte Carlo run using annualized drift and volatility.
 type Params struct {
 	Ticker      string
@@ -24,8 +22,7 @@ func (p Params) WithDefaults() Params {
 	if p.TradingDays <= 0 {
 		p.TradingDays = 252
 	}
-	if p.Seed == 0 {
-		p.Seed = time.Now().UnixNano()
-	}
+	// Seed zero is a valid, reproducible seed. Callers that need a random seed
+	// should set one explicitly from time.Now().UnixNano().
 	return p
 }

@@ -34,3 +34,19 @@ func TestOptimize(t *testing.T) {
 		t.Fatalf("unexpected best: %+v", best)
 	}
 }
+
+func TestOptimizeRanksMeanAcrossWindows(t *testing.T) {
+	windows := []Window{{Index: 0}, {Index: 1}, {Index: 2}, {Index: 3}}
+	candidates := []Candidate[string]{{Name: "spiky", Value: "spiky"}, {Name: "steady", Value: "steady"}}
+	scores := map[int]map[string]float64{
+		0: {"spiky": 0, "steady": 4}, 1: {"spiky": 10, "steady": 4},
+		2: {"spiky": 10, "steady": 4}, 3: {"spiky": 10, "steady": 4},
+	}
+	best, err := Optimize(windows, candidates, func(w Window, c string) (float64, error) { return scores[w.Index][c], nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if best.Name != "steady" || best.Score != 4 || best.Window != -1 || best.Dispersion != 0 {
+		t.Fatalf("winner was not selected by mean window score: %+v", best)
+	}
+}

@@ -1,6 +1,7 @@
 package backtesting
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -13,6 +14,13 @@ func TestCalculateMetrics(t *testing.T) {
 	metrics := CalculateMetrics(forecasts, actuals)
 	if metrics.MAE != 1 || metrics.Coverage != 1 {
 		t.Fatalf("unexpected metrics: %+v", metrics)
+	}
+}
+
+func TestProbabilisticMetrics(t *testing.T) {
+	metrics := CalculateMetrics([]Forecast{{Expected: 1, P05: 0, P50: 1, P95: 2, Samples: []float64{0, 2}}}, []float64{1})
+	if math.Abs(metrics.CRPS-.5) > 1e-12 || metrics.PITHistogram[5] != 1 || metrics.Pinball50 != 0 {
+		t.Fatalf("unexpected probabilistic scores: %+v", metrics)
 	}
 }
 

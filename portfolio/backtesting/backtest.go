@@ -11,6 +11,10 @@ type Forecast struct {
 	Expected float64
 	Lower    float64
 	Upper    float64
+	P05      float64
+	P50      float64
+	P95      float64
+	Samples  []float64
 }
 
 // Result stores observations and computed metrics.
