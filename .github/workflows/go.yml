@@ -31,4 +31,4 @@ jobs:
         run: go test ./...
 
       - name: Build
-        run: go build ./cmd
+        run: go build -o "$RUNNER_TEMP/portfolio-tracker" ./cmd
